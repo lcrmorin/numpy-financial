@@ -926,6 +926,8 @@ def _rate_bisect(n, p, x, y, w, guess, tol, maxiter):
     """
     decimal = isinstance(p, Decimal)
     number = Decimal if decimal else float
+    # Decimal cash-flow arrays can receive the floating-point default tolerance.
+    tolerance: Any = number(str(tol))
     nan = number('NaN')
     center: Any = number(guess)
     if not np.isfinite(float(center)) or center <= -1:
@@ -975,12 +977,12 @@ def _rate_bisect(n, p, x, y, w, guess, tol, maxiter):
             return nan
         if fm == 0:
             return mid
-        if right - left <= tol or mid == left or mid == right:
+        if right - left <= tolerance or mid == left or mid == right:
             scale = abs(y) + abs(x * (1 + mid) ** n)
             scale += abs(p * (1 + mid * w) * (
                 n if mid == 0 else ((1 + mid) ** n - 1) / mid))
             if (np.isfinite(float(scale))
-                    and abs(fm) <= tol * max(number(1), scale)):
+                    and abs(fm) <= tolerance * max(number(1), scale)):
                 return mid
             return nan
         if (fl < 0 < fm) or (fm < 0 < fl):

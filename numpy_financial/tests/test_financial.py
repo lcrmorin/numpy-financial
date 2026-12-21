@@ -171,6 +171,38 @@ class TestPV:
 
 class TestRate:
     @pytest.mark.parametrize("number_type", [float, Decimal])
+    @pytest.mark.parametrize("tight", [False, True])
+    @pytest.mark.parametrize("broadcast", [False, True])
+    def test_rate_ten_receipts_reference(self, number_type, tight, broadcast):
+        # Independent high-precision root of
+        # -1000 + sum(400 / (1 + r)**k for k in range(1, 11)) = 0.
+        expected = Decimal("0.3845481952109687726558736765314699849814")
+        pmt = number_type(400)
+        pv = number_type(-1000)
+        if broadcast:
+            pmt = numpy.array([pmt, -pmt])
+            pv = numpy.array([pv, -pv])
+        kwargs = {}
+        if number_type is Decimal:
+            # Object arrays do not select a Decimal default guess.
+            kwargs["guess"] = Decimal("0.1")
+        if tight:
+            kwargs["tol"] = number_type("1e-12")
+        result = npf.rate(10, pmt, pv, number_type(0), **kwargs)
+        tolerance = Decimal("1e-12" if tight else "1e-6")
+        for value in numpy.asarray(result).flat:
+            if number_type is Decimal:
+                assert isinstance(value, Decimal)
+                actual = value
+            else:
+                actual = Decimal.from_float(float(value))
+            assert actual > -1
+            assert abs(actual - expected) < tolerance
+            residual = -Decimal(1000) + sum(
+                Decimal(400) / (1 + actual)**k for k in range(1, 11))
+            assert abs(residual) < Decimal("3e-9" if tight else "0.003")
+
+    @pytest.mark.parametrize("number_type", [float, Decimal])
     @pytest.mark.parametrize("pmt,pv,expected", [
         (-440000, 263175, 1.6711838275594646),
         (263175, -440000, 0.5838779110248231),
